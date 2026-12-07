@@ -84,6 +84,8 @@ func MessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
+	//TODO: could make responsabilities by structs
+
 	switch args[0] {
 	case "ping":
 		s.ChannelMessageSendReply(m.ChannelID, "pong", m.Reference())
