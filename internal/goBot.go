@@ -84,7 +84,7 @@ func (bot Bot) Close() {
 func (bot Bot) commandCreate(s *discordgo.Session, r *discordgo.Ready) {
 	commands := interactions.Commands()
 
-	pg, prg := bot.listGuilds(s)
+	pg, pr := bot.listGuilds(s)
 	for _, guild := range pg {
 		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, commands.Global)
 		if err != nil {
@@ -92,7 +92,7 @@ func (bot Bot) commandCreate(s *discordgo.Session, r *discordgo.Ready) {
 			continue
 		}
 	}
-	for _, guild := range prg {
+	for _, guild := range pr {
 		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, commands.Private)
 		if err != nil {
 			slog.Error("sync commands", "guild_id", guild.ID, "err", err)
@@ -100,34 +100,6 @@ func (bot Bot) commandCreate(s *discordgo.Session, r *discordgo.Ready) {
 		}
 	}
 }
-
-// for _, g := range bot.listGuilds(s) {
-// 	if _, err := s.ApplicationCommandBulkOverwrite(appID, g.ID, interactions.Commands); err != nil {
-// 	}
-// 	slog.Info("commands synced", "guild_id", g.ID, "count", len(interactions.Commands))
-// }
-
-//
-// for _, guild := range session.State.Guilds {
-//     guildCommands := make([]*discordgo.ApplicationCommand, 0)
-//
-//     guildCommands = append(guildCommands, publicCommands...)
-//
-//     if isAuthorizedGuild(guild.ID) {
-//         guildCommands = append(guildCommands, privateCommands...)
-//     }
-//
-//     _, err := session.ApplicationCommandBulkOverwrite(
-//         appID,
-//         guild.ID,
-//         guildCommands,
-//     )
-//
-//     if err != nil {
-//         log.Printf("Erro no servidor %s: %v", guild.ID, err)
-//         continue
-//     }
-// }
 
 func (bot Bot) commandDelete(guildID string) {
 	s := bot.Session
@@ -144,7 +116,7 @@ func (bot Bot) commandDelete(guildID string) {
 	}
 }
 
-// list guilds returns public and private guilds
+// returns public and private guilds
 func (bot Bot) listGuilds(s *discordgo.Session) ([]*discordgo.Guild, []*discordgo.Guild) {
 	guilds := s.State.Guilds
 

@@ -11,9 +11,6 @@ type command struct {
 
 	// enabled for public access
 	Public bool
-
-	// TODO: make use of
-	// Run    func(s *discordgo.Session, i *discordgo.InteractionCreate) error
 }
 
 type scoped struct {
@@ -53,13 +50,14 @@ var commands = []command{
 	},
 }
 
-// Commands get application commands with infos and whether is enabled
+// Get public and private application commands
 func Commands() scoped {
 	var comm scoped
 	for _, c := range commands {
 		if c.Public {
 			comm.Global = append(comm.Global, c.Cmd)
 		} else {
+			comm.Global = append(comm.Global, c.Cmd)
 			comm.Private = append(comm.Private, c.Cmd)
 		}
 	}
