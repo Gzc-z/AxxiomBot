@@ -30,11 +30,25 @@ type PingMine struct {
 	Time   time.Duration
 }
 
-type Order struct {
-	s          *discordgo.Session
-	m          *discordgo.MessageCreate
-	args       []string
-	argsLength int
+type model interface {
+	send(string)
+	reply(string, *discordgo.MessageReference)
+}
+
+type rules struct {
+	// discordgo essencial
+	s     *discordgo.Session
+	m     *discordgo.MessageCreate
+
+	Args       []string
+	ArgsLength int
+}
+
+func (scr rules) send(msg string){
+	scr.s.ChannelMessageSend(scr.m.ChannelID, msg)
+}
+func (scr rules) reply(msg string, ref *discordgo.MessageReference){
+	scr.s.ChannelMessageSendReply(scr.m.ChannelID, msg, ref)
 }
 
 var BuiltInScripts = map[string]func(*Order){
