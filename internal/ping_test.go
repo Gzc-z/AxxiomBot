@@ -12,14 +12,14 @@ import (
 	"axxiom/internal/config"
 )
 
-var discordMaxLen = 1000
+var textMaxLen = 1000
 
 func loadText() []string {
 	args := flag.Args()
 	if len(args) == 0 {
 		return nil
 	}
-	if n := utf8.RuneCountInString(strings.Join(args, " ")); n > discordMaxLen {
+	if n := utf8.RuneCountInString(strings.Join(args, " ")); n > textMaxLen {
 		return nil
 	}
 	if args[0] == "" {
