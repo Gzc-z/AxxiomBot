@@ -85,7 +85,8 @@ func UserResponse(v *discordgo.User) *discordgo.MessageSend {
 
 func CommandsResponse(v *discordgo.ApplicationCommand) *discordgo.MessageSend {
 	return &discordgo.MessageSend{
-		Content: fmt.Sprintf("Nome: %s\nDescrição: %s\n%v",
+		Content: fmt.Sprintf(
+			"Nome: %s\nDescrição: %s\n%v",
 			v.Name,
 			v.Description,
 			v.Version,

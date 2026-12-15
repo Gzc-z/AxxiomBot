@@ -3,55 +3,45 @@
 package handlers
 
 import (
-	"fmt"
 	"log"
 	"math/rand"
 	"strings"
 	"time"
 
-	ui "axxiom/internal/interactions/texts"
+	"axxiom/internal/interactions"
+	"axxiom/internal/interactions/texts"
 
 	"github.com/bwmarrin/discordgo"
 )
 
 var prefix = "."
 
-type PingMine struct {
-	Online bool
-	Time   time.Duration
+type commands struct {
+	cmds []string
+	Type int
 }
 
-type model interface {
-	send(string)
-	reply(string, *discordgo.MessageReference)
+var BuiltInScripts = map[string]rulerHandler{
+	"help":    texts.Help,
+	"timer":   texts.Timer,
+	"members": texts.Members,
+	"color":   texts.RandomColor,
+	"calc":    texts.Calc, // function disabled by now
+	"catfact": texts.CatFacts,
+	"random":  texts.Random,
+	// "ping":    texts.Mine, // disabled by now
+	"apostar": texts.Apostar,
 }
 
-type rules struct {
-	// discordgo essential
-	s *discordgo.Session
-	m *discordgo.MessageCreate
+type rulerHandler func(rule interactions.McRules)
 
-	Args       []string
-	ArgsLength int
-}
-
-func (r rules) send(msg string) {
-	r.s.ChannelMessageSend(r.m.ChannelID, msg)
-}
-func (r rules) reply(msg string, ref *discordgo.MessageReference) {
-	r.s.ChannelMessageSendReply(r.m.ChannelID, msg, ref)
-}
-
-var BuiltInScripts = map[string]func(){
-	"timer":   Timer,
-	"members": Members,
-	"color":   RandomColor,
-	"calc":    Calc,
-	"catfact": CatFacts,
-	"random":  Random,
-	"ping":    Mine,
-	"help":    Help,
-	"apostar": Apostar,
+func mcBuiltin(rules interactions.McRules) rulerHandler {
+	cmd := rules.Args[0]
+	switch any(rules).(type) {
+	case interactions.McRules:
+		return BuiltInScripts[cmd]
+	}
+	return nil
 }
 
 func MessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
@@ -67,6 +57,7 @@ func MessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
+	// TODO: use flags in advantage of roles
 	// roles := strings.Split(config.GetGuildID(), ",")
 	// if !slices.Contains(roles, m.GuildID) {
 	// 	return
@@ -77,39 +68,30 @@ func MessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
-	cmd, exist := BuiltInScripts[args[0]]
-	if exist {
-		ctx := &Order{
-			s:          s,
-			m:          m,
-			args:       args,
-			argsLength: len(args),
-		}
-		cmd(ctx)
+	rules := interactions.GetMCRules(s, m)
+	rules.Args = args
+	rules.LenArgs = len(args)
+	rules.Ref = m.Reference()
+
+	cmd := mcBuiltin(rules)
+	if cmd == nil {
 		return
 	}
-
-	//TODO: could make responsabilities by structs
+	cmd(rules)
 
 	switch args[0] {
-	case "ping":
-		s.ChannelMessageSendReply(m.ChannelID, "pong", m.Reference())
 	case "time":
 		time := time.Now().Format("15h : 04m : 05s")
 		s.ChannelMessageSendReply(m.ChannelID, time, m.Reference())
 	case "me":
 		usr, _ := s.User(m.Author.ID)
-		if len(args) == 2 {
-			var err error
-			usr, err = s.User(args[1])
-			if err != nil {
-				s.ChannelMessageSendReply(m.ChannelID, "error: usuário não encontrado", m.Reference())
-				return
-			}
+		if rules.LenArgs != 2 {
+			rules.Reply("usuário não encontrado")
+			return
 		}
 
-		response := ui.UserResponse(usr)
-		_, err := s.ChannelMessageSendComplex(m.ChannelID, response)
+		response := texts.UserResponse(usr)
+		_, err := rules.SendComplex(response)
 		if err != nil {
 			log.Println("error sending message: ", err)
 		}
@@ -117,36 +99,35 @@ func MessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
 	case "garçom":
 		members, _ := s.GuildMembers(m.GuildID, "", 100)
 		if len(members) == 0 {
-			s.ChannelMessageSendReply(m.ChannelID, "não há membros no servidor", m.Reference())
+			rules.Reply("não há membros no servidor")
 			return
 		}
 		user := members[rand.Intn(len(members))]
-		response := ui.MembersProfile(user)
+		response := texts.MembersProfile(user)
 
-		author := fmt.Sprintf("<@%s>", m.Author.ID)
-		s.ChannelMessageSend(m.ChannelID, fmt.Sprintf("%v 🤵‍♂️ \ntrouxe cerveja :)", author))
-		s.ChannelMessageSendComplex(m.ChannelID, response)
+		rules.Reply("trouxe cerveja pra <@%v> :)", m.Author.ID)
+		rules.SendComplex(response)
 
 	case "welcome":
-		if len(args) == 2 {
-			s.ChannelMessageSendReply(m.ChannelID, "wel come: "+args[1], m.Reference())
+		if rules.LenArgs == 2 {
+			rules.Reply("wel come: " + args[1])
 			return
 		}
 		usr, _ := s.User(m.Author.ID)
-		s.ChannelMessageSendReply(m.ChannelID, "wel come: "+usr.GlobalName, m.Reference())
+		rules.Reply("wel come: " + usr.GlobalName)
 
 	case "banir", "ban":
-		if len(args) != 2 {
-			s.ChannelMessageSendReply(m.ChannelID, "use **.ban <usuário>**", m.Reference())
+		if rules.LenArgs != 2 {
+			rules.Reply("use **.ban <usuário>**")
 			return
 		}
-		s.ChannelMessageSendReply(m.ChannelID, args[1]+" foi banido(a)", m.Reference())
+		rules.Reply(args[1] + " foi banido(a)")
 	case "jogar":
-		if len(args) != 2 {
-			s.ChannelMessageSendReply(m.ChannelID, "use **.jogar <usuário>**", m.Reference())
+		if rules.LenArgs != 2 {
+			rules.Reply("use **.jogar <usuário>**")
 			return
 		}
-		s.ChannelMessageSendReply(m.ChannelID, args[1]+" joga com o menino pô", m.Reference())
+		rules.Reply(args[1] + " joga com ele ae pô")
 	}
 }
 
