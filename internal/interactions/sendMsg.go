@@ -1,6 +1,7 @@
 package interactions
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/bwmarrin/discordgo"
@@ -30,12 +31,27 @@ func GetMCRules(s *discordgo.Session, m *discordgo.MessageCreate) McRules {
 	}
 }
 
+func format(msg string, verbs ...any) string {
+	return fmt.Sprintf(msg, verbs...)
+}
+
 func (r McRules) Send(msg ...string) {
-	message := strings.Join(msg, "\n")
+	message := strings.Join(msg, " ")
+	if len(msg) > 1 {
+		message = format(msg[0], msg[1:])
+	} else if len(msg) < 1 {
+		r.s.ChannelMessageSend(r.m.ChannelID, "\n")
+	}
+
 	r.s.ChannelMessageSend(r.m.ChannelID, message)
 }
 
 func (r McRules) Reply(msg ...string) {
-	message := strings.Join(msg, "\n")
+	message := strings.Join(msg, " ")
+	if len(msg) > 1 {
+		message = format(msg[0], msg[1:])
+	} else if len(msg) < 1 {
+		r.s.ChannelMessageSendReply(r.m.ChannelID, "\n", r.m.Reference())
+	}
 	r.s.ChannelMessageSendReply(r.m.ChannelID, message, r.m.Reference())
 }
