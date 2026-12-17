@@ -28,7 +28,7 @@ func main() {
 	go discordBot.Start()
 
 	<-ctx.Done()
-	stop() // i realy don't know why this is needed
+	stop()
 
 	discordBot.Close()
 }
