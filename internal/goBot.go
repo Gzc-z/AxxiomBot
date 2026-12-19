@@ -59,15 +59,15 @@ func (bot *Bot) Start() {
 }
 
 func (bot Bot) AddSessionEvents() {
-	ds := bot.Session
+	s := bot.Session
 	handlers := []any{
 		handlers.MessageCreate,
 		handlers.InteractionCreate,
 	}
 	for _, handler := range handlers {
-		ds.AddHandler(handler)
+		s.AddHandler(handler)
 	}
-	go ds.AddHandler(bot.commandCreate)
+	bot.commandCreate(s)
 }
 
 func (bot Bot) Close() {
@@ -81,24 +81,34 @@ func (bot Bot) Close() {
 	bot.commandDelete("") // delete global commands
 }
 
-func (bot Bot) commandCreate(s *discordgo.Session, r *discordgo.Ready) {
-	commands := interactions.Commands()
+func (bot Bot) commandCreate(s *discordgo.Session) {
+	cmds := interactions.Commands()
 
 	pg, pr := bot.listGuilds(s)
 	for _, guild := range pg {
-		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, commands.Global)
+		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, cmds.Global)
 		if err != nil {
 			slog.Error("sync commands", "guild_id", guild.ID, "err", err)
 			continue
 		}
 	}
+	fmt.Printf("public: %v\n", loopCmds(cmds.Global))
 	for _, guild := range pr {
-		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, commands.Private)
+		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, cmds.Private)
 		if err != nil {
 			slog.Error("sync commands", "guild_id", guild.ID, "err", err)
 			continue
 		}
 	}
+	fmt.Printf("private: %v\n", loopCmds(cmds.Private))
+}
+
+func loopCmds(cm []*discordgo.ApplicationCommand) []string {
+	var cmds []string
+	for i := range cm {
+		cmds = append(cmds, cm[i].Name)
+	}
+	return cmds
 }
 
 func (bot Bot) commandDelete(guildID string) {
@@ -112,8 +122,8 @@ func (bot Bot) commandDelete(guildID string) {
 		if err != nil {
 			slog.Error("Cannot delete server command", "error", err.Error())
 		}
-		fmt.Printf("/%s deleted\n", v.Name)
 	}
+	fmt.Printf("commands deleted: %v\n", cmds)
 }
 
 // returns public and private guilds

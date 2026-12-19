@@ -25,7 +25,7 @@ func main() {
 	)
 	defer stop()
 
-	go discordBot.Start()
+	discordBot.Start()
 
 	<-ctx.Done()
 	stop()
