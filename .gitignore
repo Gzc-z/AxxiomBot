@@ -5,6 +5,7 @@ infos
 .air.toml
 Dockerfile.dev
 docker-compose.dev.yaml
+/bin/
 
 # Go
 bin

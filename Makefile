@@ -2,12 +2,8 @@
 APP   = axxiom
 
 # Compose
-DEV_COMPOSE := $(wildcard docker-compose.dev.yaml)
-ifeq ($(DEV_COMPOSE),)
-	COMPOSE = docker compose -f docker-compose.dev.yaml
-else
-    COMPOSE = docker compose -f docker-compose.yaml
-endif
+COMPOSE = docker compose -f docker-compose.yaml
+$(info using $(COMPOSE))
 
 # config
 MSG_ARGS = $(filter-out $@,$(MAKECMDGOALS))
@@ -19,8 +15,8 @@ RUN = go run $(PATHGO)/main.go $(MSG_ARGS)
 
 # --- setup ---
 
-run:
-	@$(COMPOSE) up $(APP) -d --force-recreate
+run: stop
+	@$(COMPOSE) up $(APP) -d --build
 	@$(COMPOSE) logs $(APP) -f
 
 up:
@@ -37,11 +33,8 @@ logs:
 restart:
 	@$(COMPOSE) restart $(APP)
 
-# --- build ---
-
 build:
-	@go build -v -o axxiom ./cmd/bot
-
+	@$(COMPOSE) build $(APP) --no-cache
 
 # --- cleanup ---
 

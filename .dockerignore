@@ -5,4 +5,8 @@ data/
 
 .env
 .env.*
-!.env.example
+.env.example
+
+docker-compose.dev.yaml
+docker-compose.yaml
+.dockerignore
