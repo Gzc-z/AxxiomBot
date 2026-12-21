@@ -50,7 +50,7 @@ var commands = []command{
 	},
 }
 
-// Get public and private application commands
+// Commands public and private application
 func Commands() scoped {
 	var comm scoped
 	for _, c := range commands {
