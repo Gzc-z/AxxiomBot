@@ -41,20 +41,21 @@ func NewBot(cfg config.Discord) (*Bot, error) {
 }
 
 func (bot *Bot) Start() {
-	ds := bot.Session
-	ds.Identify.Intents |= discordgo.IntentMessageContent
-	ds.Identify.Intents |= discordgo.IntentGuilds
-	ds.Identify.Intents |= discordgo.IntentGuildMembers
+	s := bot.Session
+	s.Identify.Intents |= discordgo.IntentMessageContent
+	s.Identify.Intents |= discordgo.IntentGuilds
+	s.Identify.Intents |= discordgo.IntentGuildMembers
 	bot.AddSessionEvents()
 
-	if err := ds.Open(); err != nil {
+	if err := s.Open(); err != nil {
 		panic(err)
 	}
+	bot.commandCreate(s) // must be called after Open() to load s.State
 
 	// TODO: verify which guilds have already been sent
 	// ds.AddHandler(onGuildCreate)
 
-	userBot, _ := ds.User("@me")
+	userBot, _ := s.User("@me")
 	slog.Info(fmt.Sprintf("Logged in as: %v#%v", userBot.Username, userBot.Discriminator))
 }
 
@@ -67,24 +68,23 @@ func (bot Bot) AddSessionEvents() {
 	for _, handler := range handlers {
 		s.AddHandler(handler)
 	}
-	bot.commandCreate(s)
 }
 
 func (bot Bot) Close() {
 	ds := bot.Session
 	defer ds.Close()
 
-	pg, _ := bot.listGuilds(ds)
-	for _, guild := range pg {
-		bot.commandDelete(guild.ID)
-	}
-	bot.commandDelete("") // delete global commands
+	// pg, _ := bot.listGuilds(ds)
+	// for _, guild := range pg {
+	// bot.commandDelete(guild.ID)
+	// }
+	// bot.commandDelete("") // delete global commands
 }
 
-func (bot Bot) commandCreate(s *discordgo.Session) {
+func (bot *Bot) commandCreate(s *discordgo.Session) {
 	cmds := interactions.Commands()
-
 	pg, pr := bot.listGuilds(s)
+
 	for _, guild := range pg {
 		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, cmds.Global)
 		if err != nil {
@@ -93,6 +93,7 @@ func (bot Bot) commandCreate(s *discordgo.Session) {
 		}
 	}
 	fmt.Printf("public: %v\n", loopCmds(cmds.Global))
+
 	for _, guild := range pr {
 		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, cmds.Private)
 		if err != nil {
