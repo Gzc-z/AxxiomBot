@@ -2,8 +2,14 @@
 package texts
 
 import (
+	"bytes"
+	random "crypto/rand"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"io"
 	"log"
 	"math/rand"
@@ -21,6 +27,74 @@ import (
 type PingMine struct {
 	Online bool
 	Time   time.Duration
+}
+
+func Default(rule interactions.McRules) {
+	switch rule.Args[0] {
+	case "time":
+		time := time.Now().Format("15h : 04m : 05s")
+		rule.Reply(time)
+	case "me":
+		usr, err := rule.User(rule.Author.ID)
+		if rule.LenArgs != 1 && rule.LenArgs != 2 {
+			rule.Reply("usuário não encontrado")
+			return
+		}
+		if rule.LenArgs == 2 {
+			v, id := isValidID(rule.Args[1])
+			if !v {
+				rule.Reply("usuário não encontrado")
+				return
+			}
+			usr, err = rule.User(id)
+		}
+		if err != nil {
+			rule.Reply("usuário não encontrado")
+		}
+
+		response := UserResponse(usr)
+		_, err = rule.SendComplex(response)
+		if err != nil {
+			log.Println("error sending message: ", err)
+		}
+
+	case "garçom":
+		members, err := rule.Members(config.GetGuildID(), 10)
+		if err != nil {
+			log.Println(err)
+		}
+
+		if len(members) == 0 {
+			rule.Reply("não há membros... no servidor!?")
+			return
+		}
+		user := members[rand.Intn(len(members)-1)]
+		response := MembersProfile(user)
+
+		rule.Reply("trouxe cerveja pra <@%v> :)", user.User.ID)
+		rule.SendComplex(response)
+
+	case "welcome":
+		if rule.LenArgs == 2 {
+			rule.Reply("wel come: " + rule.Args[1])
+			return
+		}
+		usr, _ := rule.User(rule.Author.ID)
+		rule.Reply("wel come: " + usr.GlobalName)
+
+	case "banir", "ban":
+		if rule.LenArgs != 2 {
+			rule.Reply("use **.ban <usuário>**")
+			return
+		}
+		rule.Reply(rule.Args[1] + " foi banido(a)")
+	case "jogar":
+		if rule.LenArgs != 2 {
+			rule.Reply("use **.jogar <usuário>**")
+			return
+		}
+		rule.Reply(rule.Args[1] + " joga com ele ae pô")
+	}
 }
 
 func Help(rule interactions.McRules) {
@@ -130,7 +204,33 @@ func CatFacts(rule interactions.McRules) {
 }
 
 func RandomColor(rule interactions.McRules) {
-	rule.Reply(strconv.Itoa(rand.Intn(0xffffff)))
+	img := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	b := make([]byte, 4)
+	random.Read(b)
+
+	draw.Draw(
+		img,
+		img.Bounds(),
+		&image.Uniform{color.RGBA{
+			R: uint8(rand.Intn(255)),
+			G: uint8(rand.Intn(255)),
+			B: uint8(rand.Intn(255)),
+			A: uint8(255),
+		}},
+		image.Point{},
+		draw.Src,
+	)
+	var buf bytes.Buffer
+
+	if err := png.Encode(&buf, img); err != nil {
+		rule.Reply("erro inesperado")
+		return
+	}
+	ImageFile := bytes.NewReader(buf.Bytes())
+
+	rule.SendComplex(
+		Image("color.png", ImageFile),
+	)
 }
 
 func Calc(rule interactions.McRules) {
@@ -162,25 +262,19 @@ func Random(rule interactions.McRules) {
 }
 
 func Mine(rule interactions.McRules) {
-	// m := ctx.m
-	// s := ctx.s
-	//
-	// pings := 5
-	// for i := range pings {
-	// 	stats := serverPing(s, m)
-	// 	if !stats.Online {
-	// 		// s.ChannelMessageSendReply(m.ChannelID, s, m.Reference)
-	// 		s.ChannelMessageSendReply(m.ChannelID, "Online: 🔴", m.Reference())
-	// 		return
-	// 	}
-	// 	s.ChannelMessageSendComplex(m.ChannelID, &discordgo.MessageSend{
-	// 		Content: fmt.Sprintf("Online: 🟢 %v seq=%d\n", stats.Time, i+1),
-	// 		Flags:   discordgo.MessageFlagsEphemeral,
-	// 	})
-	// }
+	stats := serverPing()
+	if !stats.Online {
+		// s.ChannelMessageSendReply(m.ChannelID, s, m.Reference)
+		rule.Reply("Online: 🔴")
+		return
+	}
+	rule.SendComplex(&discordgo.MessageSend{
+		Content: fmt.Sprintf("Online: 🟢 %v \n", stats.Time),
+		Flags:   discordgo.MessageFlagsEphemeral,
+	})
 }
 
-func serverPing(s *discordgo.Session, m *discordgo.MessageCreate) PingMine {
+func serverPing() PingMine {
 	server := config.MinecraftAddress()
 	start := time.Now()
 
@@ -196,4 +290,12 @@ func serverPing(s *discordgo.Session, m *discordgo.MessageCreate) PingMine {
 		Time:   time.Since(start),
 	}
 	return p
+}
+
+func isValidID(raw string) (bool, string) {
+	if len(raw) < 19 {
+		return false, ""
+	}
+	id := raw[2 : len(raw)-1]
+	return len(id) <= 19 && len(id) >= 18, id
 }

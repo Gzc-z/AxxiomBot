@@ -2,6 +2,7 @@ package texts
 
 import (
 	"fmt"
+	"io"
 	"math/rand"
 
 	"github.com/bwmarrin/discordgo"
@@ -33,6 +34,17 @@ func MembersProfile(v *discordgo.Member) *discordgo.MessageSend {
 				Image: &discordgo.MessageEmbedImage{
 					URL: v.AvatarURL(""),
 				},
+			},
+		},
+	}
+}
+
+func Image(name string, reader io.Reader) *discordgo.MessageSend {
+	return &discordgo.MessageSend{
+		Files: []*discordgo.File{
+			{
+				Name:   name,
+				Reader: reader,
 			},
 		},
 	}
