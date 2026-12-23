@@ -57,9 +57,10 @@ func Commands() scoped {
 		if c.Public {
 			comm.Global = append(comm.Global, c.Cmd)
 		} else {
-			comm.Global = append(comm.Global, c.Cmd)
 			comm.Private = append(comm.Private, c.Cmd)
 		}
 	}
+	comm.Private = append(comm.Private, comm.Global...)
+
 	return comm
 }
