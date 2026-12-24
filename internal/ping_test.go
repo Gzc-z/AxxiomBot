@@ -12,14 +12,14 @@ import (
 	"axxiom/internal/config"
 )
 
-var discordMaxLen = 1000
+var textMaxLen = 1000
 
 func loadText() []string {
 	args := flag.Args()
 	if len(args) == 0 {
 		return nil
 	}
-	if n := utf8.RuneCountInString(strings.Join(args, " ")); n > discordMaxLen {
+	if n := utf8.RuneCountInString(strings.Join(args, " ")); n > textMaxLen {
 		return nil
 	}
 	if args[0] == "" {
@@ -33,7 +33,7 @@ func TestPing(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Load()
-	bot := NewBot(cfg)
+	bot, _ := NewBot(cfg.Discord)
 	s := bot.Session
 
 	channel := os.Getenv("TEST_CHANNELID")

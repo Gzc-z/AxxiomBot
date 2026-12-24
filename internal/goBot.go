@@ -4,6 +4,7 @@ package bot
 import (
 	"fmt"
 	"log"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -20,106 +21,117 @@ type Bot struct {
 	AppID   string
 }
 
-type environments interface {
-	getEnvironments(cfg config.Config)
-}
-
-func NewBot(cfg config.Config) *Bot {
-	session, err := discordgo.New("Bot " + cfg.Discord.Token)
+func NewBot(cfg config.Discord) (*Bot, error) {
+	session, err := discordgo.New("Bot " + cfg.Token)
 	if err != nil {
 		log.Fatal("something's wrong, can't create bot")
 		panic(1)
 	}
 
-	config.SetDeps(cfg)
-
+	app, err := session.Application("@me")
+	if err != nil {
+		slog.Error("session application @me", "Error", err.Error())
+		return nil, err
+	}
 	return &Bot{
 		Session: session,
-		GuildID: cfg.Discord.GuildID,
-		AppID:   cfg.Discord.AppID,
-	}
+		GuildID: cfg.GuildID,
+		AppID:   app.ID,
+	}, nil
 }
 
 func (bot *Bot) Start() {
-	ds := bot.Session
-	ds.Identify.Intents |= discordgo.IntentMessageContent
-	ds.Identify.Intents |= discordgo.IntentGuilds
-	ds.Identify.Intents |= discordgo.IntentGuildMembers
+	s := bot.Session
+	s.Identify.Intents |= discordgo.IntentMessageContent
+	s.Identify.Intents |= discordgo.IntentGuilds
+	s.Identify.Intents |= discordgo.IntentGuildMembers
 	bot.AddSessionEvents()
 
-	if err := ds.Open(); err != nil {
+	if err := s.Open(); err != nil {
 		panic(err)
 	}
+	bot.commandCreate(s) // must be called after Open() to load s.State
 
+	// TODO: verify which guilds have already been sent
 	// ds.AddHandler(onGuildCreate)
 
-	userBot, _ := ds.User("@me")
-	log.Printf("Logged in as: %v#%v", userBot.Username, userBot.Discriminator)
+	userBot, _ := s.User("@me")
+	slog.Info(fmt.Sprintf("Logged in as: %v#%v", userBot.Username, userBot.Discriminator))
 }
 
 func (bot Bot) AddSessionEvents() {
-	ds := bot.Session
+	s := bot.Session
 	handlers := []any{
 		handlers.MessageCreate,
 		handlers.InteractionCreate,
 	}
 	for _, handler := range handlers {
-		go ds.AddHandler(handler)
+		s.AddHandler(handler)
 	}
-	go ds.AddHandler(bot.commandCreate)
 }
 
 func (bot Bot) Close() {
 	ds := bot.Session
 	defer ds.Close()
 
-	guilds := bot.listGuilds(ds)
-	for _, guild := range guilds {
-		go bot.commandDelete(guild)
-	}
+	// pg, _ := bot.listGuilds(ds)
+	// for _, guild := range pg {
+	// bot.commandDelete(guild.ID)
+	// }
+	// bot.commandDelete("") // delete global commands
+}
 
-	// delete global
-	cmds, _ := ds.ApplicationCommands(bot.AppID, "")
-	for _, v := range cmds {
-		err := ds.ApplicationCommandDelete(bot.AppID, "", v.ID)
+func (bot *Bot) commandCreate(s *discordgo.Session) {
+	cmds := interactions.Commands()
+	pg, pr := bot.listGuilds(s)
+
+	for _, guild := range pg {
+		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, cmds.Global)
 		if err != nil {
-			log.Println(err)
+			slog.Error("sync commands", "guild_id", guild.ID, "err", err)
+			continue
 		}
 	}
-}
+	fmt.Printf("public: %v\n", loopCmds(cmds.Global))
 
-func (bot Bot) commandCreate(s *discordgo.Session, r *discordgo.Ready) {
-	guilds := bot.listGuilds(s)
-	for _, guild := range guilds {
-		for _, v := range interactions.Commands {
-			go s.ApplicationCommandCreate(s.State.User.ID, guild.ID, v)
-			fmt.Printf("/%s created\n", v.Name)
+	for _, guild := range pr {
+		_, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guild.ID, cmds.Private)
+		if err != nil {
+			slog.Error("sync commands", "guild_id", guild.ID, "err", err)
+			continue
 		}
 	}
+	fmt.Printf("private: %v\n", loopCmds(cmds.Private))
 }
 
-func (bot Bot) commandDelete(guild *discordgo.UserGuild) {
+func loopCmds(cm []*discordgo.ApplicationCommand) []string {
+	var cmds []string
+	for i := range cm {
+		cmds = append(cmds, cm[i].Name)
+	}
+	return cmds
+}
+
+func (bot Bot) commandDelete(guildID string) {
 	s := bot.Session
-	cmds, err := s.ApplicationCommands(bot.AppID, guild.ID)
+	cmds, err := s.ApplicationCommands(bot.AppID, guildID)
 	if err != nil {
-		log.Println(err)
+		slog.Error("Cannot delete command", "error", err.Error())
 	}
 	for _, v := range cmds {
-		err := s.ApplicationCommandDelete(bot.AppID, guild.ID, v.ID)
+		err := s.ApplicationCommandDelete(bot.AppID, guildID, v.ID)
 		if err != nil {
-			log.Println(err)
+			slog.Error("Cannot delete server command", "error", err.Error())
 		}
-		fmt.Printf("/%s deleted\n", v.Name)
 	}
+	fmt.Printf("commands deleted: %v\n", cmds)
 }
 
-func (bot Bot) listGuilds(s *discordgo.Session) []*discordgo.UserGuild {
-	guilds, err := s.UserGuilds(100, "", "", false)
-	if err != nil {
-		log.Panicf("Cannot get guilds: %v", err)
-	}
+// returns public and private guilds
+func (bot Bot) listGuilds(s *discordgo.Session) ([]*discordgo.Guild, []*discordgo.Guild) {
+	guilds := s.State.Guilds
 
-	var allowedGuilds []*discordgo.UserGuild
+	var allowedGuilds []*discordgo.Guild
 	roles := strings.Split(bot.GuildID, ",")
 
 	for _, guild := range guilds {
@@ -127,7 +139,7 @@ func (bot Bot) listGuilds(s *discordgo.Session) []*discordgo.UserGuild {
 			allowedGuilds = append(allowedGuilds, guild)
 		}
 	}
-	return allowedGuilds
+	return guilds, allowedGuilds
 }
 
 func onGuildCreate(s *discordgo.Session, g *discordgo.GuildCreate) {

@@ -1,6 +1,9 @@
 # Container
 APP   = axxiom
+
+# Compose
 COMPOSE = docker compose -f docker-compose.yaml
+$(info using $(COMPOSE))
 
 # config
 MSG_ARGS = $(filter-out $@,$(MAKECMDGOALS))
@@ -12,8 +15,9 @@ RUN = go run $(PATHGO)/main.go $(MSG_ARGS)
 
 # --- setup ---
 
-run:
-	@$(COMPOSE) up $(APP) -d --force-recreate
+run: stop
+	@$(COMPOSE) up $(APP) -d --build
+	@$(COMPOSE) logs $(APP) -f
 
 up:
 	@$(COMPOSE) up $(APP) -d
@@ -26,16 +30,11 @@ logs:
 	@$(COMPOSE) logs $(APP) -f
 
 
-restart: build-app run
-reset: clean build-app run
-
-# --- build ---
+restart:
+	@$(COMPOSE) restart $(APP)
 
 build:
-	@docker build -t $(APP) .
-
-bash:
-	@$(COMPOSE) exec $(APP) /bin/env bash
+	@$(COMPOSE) build $(APP) --no-cache
 
 # --- cleanup ---
 
@@ -46,10 +45,13 @@ clean:
 # --- tests ---
 
 test:
-	@go test -count=1 -tags=integration ./...
+	@go test -count=1 ./...
 
 test-ping:
 	@go test -v -count=1 -tags=integration -run '^TestPing' ./...
+
+bash:
+	@$(COMPOSE) exec $(APP) /bin/env bash
 
 msg:
 	@go run ./internal/scripts/msg.go

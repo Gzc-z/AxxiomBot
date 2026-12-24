@@ -13,7 +13,10 @@ import (
 func main() {
 	cfg := config.Load()
 
-	discordBot := bot.NewBot(cfg)
+	discordBot, err := bot.NewBot(cfg.Discord)
+	if err != nil {
+		panic(err)
+	}
 
 	ctx, stop := signal.NotifyContext(
 		context.Background(),
@@ -22,10 +25,10 @@ func main() {
 	)
 	defer stop()
 
-	go discordBot.Start()
+	discordBot.Start()
 
 	<-ctx.Done()
-	stop() // i realy don't know why this is needed
+	stop()
 
 	discordBot.Close()
 }

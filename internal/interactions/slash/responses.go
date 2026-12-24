@@ -8,14 +8,6 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-type ptr interface {
-	int | bool | discordgo.SeparatorSpacingSize
-}
-
-func pointer[pointer ptr](i pointer) *pointer {
-	return &i
-}
-
 var (
 	largeSpace = discordgo.SeparatorSpacingSizeLarge
 	smallSpace = discordgo.SeparatorSpacingSizeSmall
@@ -106,23 +98,26 @@ func GroupsTagResponse() *discordgo.InteractionResponse {
 func TagSelectMenuResponse(group interactions.GroupTags, page uint8) *discordgo.InteractionResponse {
 	var components []discordgo.MessageComponent
 	components = append(components, newContainer(
-		pointer(0x4c4bff), // AccentColor
+		new(0x4c4bff), // AccentColor
 		textDisplay(fmt.Sprintf("**Editando:** `#%s`", group.Name)),
 		separator(true, smallSpace),
 		textDisplay("**Descrição**"),
 		textDisplay("> "+group.Description),
 	))
 	if len(group.Tags) == 0 {
-		components = append(components,
+		components = append(
+			components,
 			textDisplay("Está meio vazio por aqui"),
 		)
 	}
-	components = append(components,
+	components = append(
+		components,
 		displayListModel(group.Tags, page)...,
 	)
-	components = append(components,
+	components = append(
+		components,
 		newContainer(
-			pointer(0xffffff), // AccentColor
+			new(0xffffff), // AccentColor
 			newActionRow(
 				discordgo.Button{
 					CustomID: "leftPage",
@@ -278,7 +273,7 @@ func displayListModel(tags []*interactions.Tag, page uint8) []discordgo.MessageC
 			textDisplay("**Valor:** " + tag.TagValue),
 		}
 		model = append(model, newContainer(
-			pointer(0x4c4bff), // AccentColor
+			new(0x4c4bff), // AccentColor
 			values...,
 		))
 	}
@@ -294,8 +289,8 @@ func displayListModel(tags []*interactions.Tag, page uint8) []discordgo.MessageC
 
 func separator(b bool, space discordgo.SeparatorSpacingSize) discordgo.Separator {
 	return discordgo.Separator{
-		Divider: pointer(b),
-		Spacing: pointer(space),
+		Divider: new(b),
+		Spacing: new(space),
 	}
 }
 

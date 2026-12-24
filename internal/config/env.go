@@ -3,28 +3,31 @@ package config
 
 import (
 	"log"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sync"
 
 	"github.com/joho/godotenv"
 )
 
-var (
-	cfg  *Config
-	once sync.Once
-)
+var cfg Config
 
 type Minecraft struct {
 	IP   string
 	PORT string
 }
 type Discord struct {
+	// private GuildID
+	// used when want to private commands to one guild
 	GuildID string
-	AppID   string
-	Token   string
+
+	// bot AppID
+	AppID string
+
+	// discord portal token
+	Token string
 }
 type AI struct {
 	AIToken string
@@ -47,13 +50,12 @@ func Load() Config {
 
 	err := godotenv.Load(envPath)
 	if err != nil {
-		log.Println(err)
+		slog.Warn(err.Error())
 	}
 
-	cfg := Config{
+	cfg = Config{
 		Discord: Discord{
 			GuildID: getEnv("DISCORD_GUILD_ID"),
-			AppID:   getEnv("APPLICATION_ID"),
 			Token:   getEnv("DISCORD_BOT_TOKEN"),
 		},
 		Minecraft: Minecraft{
@@ -77,10 +79,6 @@ func getEnv(envVar string) string {
 	return key
 }
 
-func SetDeps(deps Config) {
-	cfg = &deps
-}
-
 func MinecraftServer() Minecraft {
 	return cfg.Minecraft
 }
@@ -91,10 +89,6 @@ func MinecraftAddress() string {
 
 func GetGuildID() string {
 	return cfg.Discord.GuildID
-}
-
-func GetAppID() string {
-	return cfg.Discord.AppID
 }
 
 func GetAIToken() string {
