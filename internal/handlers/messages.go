@@ -13,12 +13,19 @@ import (
 
 var prefix = "."
 
+type (
+	mcHandler func(rule interactions.McRules)
+	mdHandler func(rule interactions.MdRules)
+)
+
 type commands struct {
-	cmds []string
-	Type int
+	// idk how to proceed here
+	// Type interactionType
+
+	Name string
 }
 
-var BuiltInScripts = map[string]rulerHandler{
+var BuiltInScripts = map[string]mcHandler{
 	"help":    texts.Help,
 	"timer":   texts.Timer,
 	"members": texts.Members,
@@ -28,17 +35,6 @@ var BuiltInScripts = map[string]rulerHandler{
 	"random":  texts.Random,
 	// "ping":    texts.Mine,
 	"apostar": texts.Apostar,
-}
-
-type rulerHandler func(rule interactions.McRules)
-
-func mcBuiltin(rules interactions.McRules) rulerHandler {
-	cmd := rules.Args[0]
-	switch any(rules).(type) {
-	case interactions.McRules:
-		return BuiltInScripts[cmd]
-	}
-	return nil
 }
 
 func MessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
@@ -71,8 +67,12 @@ func MessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
 	rule.Ref = m.Reference()
 	rule.Author = m.Author
 
-	if cmd := mcBuiltin(*rule); cmd != nil {
-		cmd(*rule)
+	cmd := commands{
+		Name: rule.Args[0],
+	}
+
+	if hdl := BuiltInScripts[cmd.Name]; hdl != nil {
+		hdl(*rule)
 		return
 	}
 	texts.Default(*rule)
