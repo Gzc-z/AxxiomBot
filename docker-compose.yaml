@@ -1,7 +1,7 @@
 name: axxiom
 services:
   axxiom:
-    stop_grace_period: 8s
+    stop_grace_period: 10s
     image: axxiom:latest
     build:
       context: .

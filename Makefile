@@ -3,7 +3,6 @@ APP   = axxiom
 
 # Compose
 COMPOSE = docker compose -f docker-compose.yaml
-$(info using $(COMPOSE))
 
 # config
 MSG_ARGS = $(filter-out $@,$(MAKECMDGOALS))
@@ -16,6 +15,7 @@ RUN = go run $(PATHGO)/main.go $(MSG_ARGS)
 # --- setup ---
 
 run: stop
+	$(info using $(COMPOSE))
 	@$(COMPOSE) up $(APP) -d --build
 	@$(COMPOSE) logs $(APP) -f
 
