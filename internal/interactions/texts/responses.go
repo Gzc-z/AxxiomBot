@@ -39,7 +39,7 @@ func MembersProfile(v *discordgo.Member) *discordgo.MessageSend {
 	}
 }
 
-func Image(name string, reader io.Reader) *discordgo.MessageSend {
+func Files(name string, reader io.Reader) *discordgo.MessageSend {
 	return &discordgo.MessageSend{
 		Files: []*discordgo.File{
 			{

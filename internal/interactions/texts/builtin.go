@@ -229,7 +229,7 @@ func RandomColor(rule interactions.McRules) {
 	ImageFile := bytes.NewReader(buf.Bytes())
 
 	rule.SendComplex(
-		Image("color.png", ImageFile),
+		Files("color.png", ImageFile),
 	)
 }
 
